@@ -32,3 +32,5 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 14
+      - name: Trigger deployment
+        run: curl ${{ secrets.RENDER_DEPLOY_HOOK }}
