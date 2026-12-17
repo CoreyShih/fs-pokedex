@@ -37,3 +37,4 @@ jobs:
           retention-days: 14
       - name: Trigger deployment
         run: curl ${{ secrets.RENDER_DEPLOY_HOOK }}
+        if: ${{ github.event_name == 'push' }}
