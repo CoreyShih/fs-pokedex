@@ -54,6 +54,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Bump version and push tag
+        id: tag_step
         uses: anothrNick/github-tag-action@1.75.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -61,10 +62,10 @@ jobs:
         if: ${{ github.event_name == 'push' && !contains(join(github.event.commits.*.message, ', '), '#skip') }}
       - name: Notify Discord on new deployment
         uses: sarisia/actions-status-discord@v1.17.1
-        if: ${{ always() }}
+        if: ${{ steps.tag_step.outcome != 'skipped' }}
         with:
           webhook: ${{ secrets.DISCORD_WEBHOOK }}
           content: '✅ **Deployment Successful!**'
-          title: '[Deployment Details](${{ github.event.release.html_url }})'
+          title: '[Deployment Details](${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.tag_step.outputs.tag }})'
           description: 'A new version has been deployed to production.'
           noprefix: true
