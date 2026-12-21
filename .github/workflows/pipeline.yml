@@ -38,10 +38,14 @@ jobs:
       - name: Trigger deployment
         run: curl ${{ secrets.RENDER_DEPLOY_HOOK }}
         if: ${{ github.event_name == 'push' && !contains(join(github.event.commits.*.message, ', '), '#skip') }}
-      - uses: sarisia/actions-status-discord@v1.17.1
-        if: ${{ always() }}
+      - name: Notify Discord on build failure
+        uses: sarisia/actions-status-discord@v1.17.1
+        if: ${{ failure() }}
         with:
           webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          content: '❌ **Build Failed!**'
+          title: 'Failure Details'
+          noprefix: true
   tag_release:
     needs: [simple_deployment_pipeline]
     runs-on: ubuntu-latest
@@ -55,3 +59,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEFAULT_BUMP: patch
         if: ${{ github.event_name == 'push' && !contains(join(github.event.commits.*.message, ', '), '#skip') }}
+      - name: Notify Discord on new deployment
+        uses: sarisia/actions-status-discord@v1.17.1
+        if: ${{ always() }}
+        with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          content: '✅ **Deployment Successful!**'
+          title: '[Deployment Details](${{ github.event.release.html_url }})'
+          description: 'A new version has been deployed to production.'
+          noprefix: true
