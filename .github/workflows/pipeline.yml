@@ -9,25 +9,33 @@ on:
     types: [opened, synchronize]
 
 jobs:
-  simple_deployment_pipeline:
+  build_and_test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
+
       - name: Install dependencies
         run: npm install
+
       - name: Check style
         run: npm run eslint
+
       - name: Run npm test
         run: npm test
+
       - name: Run npm build
         run: npm run build
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
+
       - name: Run Playwright tests
         run: npm run test:e2e
+
       - name: Upload Playwright report
         uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -35,9 +43,48 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 14
+
+  tag_release:
+    needs: [build_and_test]
+    if: ${{ github.event_name == 'push' && !contains(join(github.event.commits.*.message, ', '), '#skip') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Bump version and push tag
+        uses: anothrNick/github-tag-action@1.75.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEFAULT_BUMP: patch
+
+  deploy:
+    needs: [tag_release]
+    if: ${{ github.event_name == 'push' && !contains(join(github.event.commits.*.message, ', '), '#skip') }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Trigger deployment
         run: curl ${{ secrets.RENDER_DEPLOY_HOOK }}
-        if: ${{ github.event_name == 'push' && !contains(join(github.event.commits.*.message, ', '), '#skip') }}
+
+  notify_success:
+    needs: [deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Discord on new deployment
+        uses: sarisia/actions-status-discord@v1.17.1
+        with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          content: '✅ **Deployment Successful!**'
+          title: 'Deployment Details'
+          description: 'A new version has been deployed to production.'
+          noprefix: true
+
+  notify_failure:
+    needs: [build_and_test, tag_release, deploy]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Notify Discord on build failure
         uses: sarisia/actions-status-discord@v1.17.1
         if: ${{ failure() }}
@@ -45,27 +92,4 @@ jobs:
           webhook: ${{ secrets.DISCORD_WEBHOOK }}
           content: '❌ **Build Failed!**'
           title: 'Failure Details'
-          noprefix: true
-  tag_release:
-    needs: [simple_deployment_pipeline]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Bump version and push tag
-        id: tag_step
-        uses: anothrNick/github-tag-action@1.75.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DEFAULT_BUMP: patch
-        if: ${{ github.event_name == 'push' && !contains(join(github.event.commits.*.message, ', '), '#skip') }}
-      - name: Notify Discord on new deployment
-        uses: sarisia/actions-status-discord@v1.17.1
-        if: ${{ steps.tag_step.outcome != 'skipped' }}
-        with:
-          webhook: ${{ secrets.DISCORD_WEBHOOK }}
-          content: '✅ **Deployment Successful!**'
-          title: '[Deployment Details](${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.tag_step.outputs.tag }})'
-          description: 'A new version has been deployed to production.'
           noprefix: true
