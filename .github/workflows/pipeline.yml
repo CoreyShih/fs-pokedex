@@ -82,7 +82,7 @@ jobs:
 
   notify_failure:
     needs: [build_and_test, tag_release, deploy]
-    if: ${{ failure() }}
+    if: ${{ always() && (needs.build_and_test.result == 'failure' || needs.tag_release.result == 'failure' || needs.deploy.result == 'failure') }}
     runs-on: ubuntu-latest
     steps:
       - name: Notify Discord on build failure
