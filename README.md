@@ -15,3 +15,7 @@ Start by running `npm install` inside the project folder.
 ## Deployment
 
 App can be found at: https://fs-pokedex-ron6.onrender.com
+
+## Related Repository
+
+Related repository with its own CI/CD pipeline found here: https://github.com/CoreyShih/fs-bloglist-ci-cd
